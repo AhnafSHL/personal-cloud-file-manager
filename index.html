@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personal Cloud - Windows 11 Edition</title>
+    <style>
+        :root {
+            --bg-color: #f3f3f3;
+            --surface-color: rgba(255, 255, 255, 0.7);
+            --card-bg: #ffffff;
+            --text-main: #1c1c1c;
+            --text-secondary: #5f5f5f;
+            --accent-color: #0078d4;
+            --border-color: rgba(0, 0, 0, 0.08);
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Top Premium Header */
+        .app-header {
+            background: linear-gradient(135deg, #0078d4, #005a9e);
+            color: white;
+            padding: 20px;
+            text-align: center;
+            font-size: 1.4rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        /* Navigation & Breadcrumb Toolbar */
+        .nav-toolbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 15px;
+            background: var(--surface-color);
+            backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border-color);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        .nav-btn {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 8px 14px;
+            font-size: 0.9rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn:active {
+            background: #eaeaea;
+            transform: scale(0.95);
+        }
+
+        .nav-btn:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .breadcrumb {
+            flex-grow: 1;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            white-space: nowrap;
+            overflow-x: auto;
+            padding: 4px 8px;
+            background: rgba(0,0,0,0.03);
+            border-radius: 4px;
+            direction: rtl; /* Allows long paths to view from right side on mobile */
+            text-align: left;
+        }
+
+        /* Windows 11 Desktop/Explorer Grid View */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 15px;
+            padding: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        /* Grid Item Styling (Files & Folders) */
+        .grid-item {
+            background: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 15px 10px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            cursor: pointer;
+            box-shadow: var(--shadow);
+            transition: transform 0.2s, box-shadow 0.2s, background-color 0.2s;
+        }
+
+        .grid-item:hover {
+            background-color: rgba(0, 120, 212, 0.05);
+            border-color: rgba(0, 120, 212, 0.3);
+        }
+
+        .grid-item:active {
+            transform: scale(0.93);
+        }
+
+        .grid-item .icon {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            transition: transform 0.2s;
+        }
+
+        .grid-item:hover .icon {
+            transform: scale(1.08);
+        }
+
+        .grid-item .name {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-main);
+            word-break: break-word;
+            display: -webkit-box;
+            -webkit-line-clamp: 2; /* Truncate text to 2 lines maximum */
+            line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+            line-height: 1.2;
+        }
+
+        /* Special Styling for Drive Cards on Homepage */
+        .drive-item {
+            grid-column: span 1;
+            background: linear-gradient(145deg, #ffffff, #f9f9f9);
+            border-left: 5px solid var(--accent-color);
+            padding: 20px 10px;
+        }
+
+        /* Status & Empty Messages */
+        .status-msg {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 4px 0;
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            margin-top: 40px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-header">Access your PC here</div>
+
+    <div class="nav-toolbar">
+        <button class="nav-btn" id="btn-home" onclick="goHome()" disabled>
+            <span>🏠</span> Home
+        </button>
+        <button class="nav-btn" id="btn-back" onclick="goBack()" disabled>
+            <span>⬅️</span> Back
+        </button>
+        <div class="breadcrumb" id="path-display">My Computer</div>
+    </div>
+
+    <div class="grid-container" id="explorer-grid"></div>
+
+    <script>
+        let currentPathString = "";
+
+        async function loadFolder(targetPath = "") {
+            currentPathString = targetPath;
+            const container = document.getElementById('explorer-grid');
+            const pathDisplay = document.getElementById('path-display');
+            const btnHome = document.getElementById('btn-home');
+            const btnBack = document.getElementById('btn-back');
+            
+            // Update Navigation Bar Buttons States
+            if (targetPath === "") {
+                pathDisplay.innerText = "This PC";
+                btnHome.disabled = true;
+                btnBack.disabled = true;
+            } else {
+                pathDisplay.innerText = targetPath;
+                btnHome.disabled = false;
+                btnBack.disabled = false;
+            }
+            
+            container.innerHTML = `<div class="status-msg">Connecting to files...</div>`; 
+
+            try {
+                const response = await fetch(`/api/files?path=${encodeURIComponent(targetPath)}`);
+                if (!response.ok) throw new Error("Could not fetch resources");
+                const data = await response.json();
+                
+                container.innerHTML = ""; // Clear loader Status
+
+                // Render loop
+                data.items.forEach(item => {
+                    const div = document.createElement('div');
+                    
+                    // Determine icons & classes based on root level vs deeper directories
+                    if (targetPath === "") {
+                        div.className = "grid-item drive-item";
+                        div.innerHTML = `
+                            <div class="icon">💽</div>
+                            <div class="name" style="color: #0078d4; font-weight:bold;">${item.name}</div>
+                        `;
+                    } else {
+                        div.className = "grid-item";
+                        div.innerHTML = `
+                            <div class="icon">${item.is_dir ? '📁' : '📄'}</div>
+                            <div class="name">${item.name}</div>
+                        `;
+                    }
+                    
+                    // Handle Navigation Interactions
+                    if (item.is_dir) {
+                        div.onclick = () => loadFolder(item.rel_path);
+                    } else {
+                        div.onclick = () => {
+                            const downloadUrl = `/api/download?path=${encodeURIComponent(item.rel_path)}`;
+                            window.open(downloadUrl, '_blank');
+                        };
+                    }
+                    container.appendChild(div);
+                });
+
+                // Empty folder verification
+                if (data.items.length === 0 && targetPath !== "") {
+                    container.innerHTML = `<div class="status-msg">📁 This directory is empty</div>`;
+                }
+
+            } catch (err) {
+                container.innerHTML = `<div class="status-msg" style="color: #d83b01;">⚠️ Error: ${err.message}</div>`;
+            }
+        }
+
+        // Global Navigation Controller Actions
+        function goHome() {
+            loadFolder("");
+        }
+
+        function goBack() {
+            if (currentPathString === "") return;
+            
+            let segments = currentPathString.split('/');
+            if (segments[segments.length - 1] === "") segments.pop();
+            
+            if (segments.length <= 1) {
+                loadFolder("");
+            } else {
+                segments.pop();
+                loadFolder(segments.join('/'));
+            }
+        }
+
+        // Initialize App Viewport
+        loadFolder();
+    </script>
+</body>
+</html>
